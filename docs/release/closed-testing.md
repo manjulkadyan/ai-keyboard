@@ -99,8 +99,10 @@ advertising id.
 ### Data safety
 
 1. Fill the form from `docs/release/data-safety-draft.md`. `docs/data-flows.md` is the source of truth.
-2. For "Users can request deletion", give the URL `https://DOMAIN/delete-account`.
-3. Set `DELETION_CONTACT_EMAIL` on kb-api before you submit.
+2. For "Users can request deletion", give the URL `https://revaramdoot.com/aikeyboard/delete_account`. It is a
+   static page on the revaramdoot-website repo, so it works before kb-api is deployed.
+3. Set `DELETION_CONTACT_EMAIL` on kb-api before you submit. kb-api still serves its own `GET /delete-account` page,
+   but the Play form uses the website page.
 
 ### Target audience and content rating
 
@@ -110,7 +112,7 @@ advertising id.
 4. Answer "Yes" to "shares user content with other users or the app developer" only if Play counts AI input as user
    content. Use the same choice as the Data safety form ("Other user-generated content").
 5. Answer "No" to the questions about violence, sexual content, gambling and controlled substances.
-6. Do the other App content items: privacy policy URL, app access (no login needed), news app "No", government
+6. Do the other App content items: privacy policy URL (`https://revaramdoot.com/privacy-aikeyboard`), app access (no login needed), news app "No", government
    app "No", financial features "None", health "None".
 
 Product approves the age groups. The PRD only says "not targeted at children".

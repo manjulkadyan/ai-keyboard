@@ -25,7 +25,9 @@ Form answers:
 
 - Data is encrypted in transit: yes (HTTPS to kb-api and Google).
 - Users can request deletion: yes, in the app (Settings → Privacy → Delete my data, `POST /v1/account/delete`).
-- The web deletion URL (RN-08) is `https://DOMAIN/delete-account`. kb-api serves it (`GET /delete-account`, a
-  static page). It is not deployed yet, and the domain is still open (RN-08). Set `DELETION_CONTACT_EMAIL` before
-  you submit the form.
+- The web deletion URL is `https://revaramdoot.com/aikeyboard/delete_account`, a static page on the
+  revaramdoot-website repo. kb-api also serves `GET /delete-account`, but the form uses the website page, so it
+  does not wait for the kb-api deploy. Set `DELETION_CONTACT_EMAIL` on kb-api before you submit the form.
+- The privacy policy is `https://revaramdoot.com/privacy-aikeyboard`. Keep its retention section in line with the
+  kb-api Firestore TTLs.
 - The app declares the `AD_ID` permission (the GMA SDK adds it).
