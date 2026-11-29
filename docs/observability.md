@@ -22,7 +22,7 @@ an app Activity, so a crash in a process that the keyboard alone started was nev
 
 | Area | When |
 |---|---|
-| `kbapi_<route>_<status>_<code>` | A kb-api call failed with 5xx, 401, 403 or 400 `bad_request` (`KbApiTelemetry`). Offline, timeouts, quota (402), rate limits (429) and refusals (451) are normal and are not non-fatals |
+| `kbapi_<route>_<status>_<code>` | A kb-api call failed with 5xx, 401, 403 or 400 `bad_request` (`KbApiTelemetry`). Offline, timeouts, quota (402), rate limits (429), refusals (451) and 503 `ai_paused` or `overloaded` are normal and are not non-fatals |
 | `delete_data_server_failed`, `delete_data_no_client`, `delete_data_local_wipe_incomplete` | Delete my data failed for the user (`DeleteDataViewModel`) |
 | `billing`, `ads_*`, `rc_listen`, `rc_update`, `analytics` | Existing reports from billing, ads, Remote Config and the analytics sink |
 

@@ -21,7 +21,7 @@ import com.manjul.aikeyboard.firebaseGraph
  * - every call sets the Crashlytics keys `kbapi_last_route`, `kbapi_last_status` and `kbapi_last_request_id`;
  * - a failed call adds a breadcrumb and logs `kbapi_error` (quota, 402, already has `ai_quota_hit`);
  * - a call that points at a bug or a broken setup (5xx, 401, 403, 400 `bad_request`) is also a Crashlytics non-fatal.
- *   Being offline, timeouts, quota and rate limits are normal and are not reported as non-fatals.
+ *   Being offline, timeouts, quota, rate limits, 503 `ai_paused` and 503 `overloaded` are normal and are not.
  *
  * Every value is closed (see [KbApiCall]). [diagnostics] and [reporter] drop calls until Crashlytics runs in the
  * process, so this is safe in the IME before consent. [log] goes through the consent-aware analytics relay.
@@ -52,8 +52,16 @@ class KbApiTelemetry(
         const val KEY_REQUEST_ID = "kbapi_last_request_id"
         private const val HTTP_PAYMENT_REQUIRED = 402
 
-        /** 5xx, 401, 403 and 400 `bad_request`: a server fault, an auth or App Check setup problem, or a client bug. */
+        /** 503 codes that are a deliberate server state, not a fault (kill switch, spend breaker, provider busy). */
+        private val EXPECTED_503 = setOf("ai_paused", "overloaded")
+
+        /**
+         * 5xx (except [EXPECTED_503]), 401, 403 and 400 `bad_request`: a server fault, an auth or App Check setup
+         * problem, or a client bug. The spend breaker would otherwise turn every user's next call into a non-fatal;
+         * kb-api's own alert covers it.
+         */
         fun isReportable(call: KbApiCall): Boolean = when {
+            call.status == 503 && call.errorCode in EXPECTED_503 -> false
             call.status >= 500 -> true
             call.status == 401 || call.status == 403 -> true
             call.status == 400 -> call.errorCode == "bad_request"

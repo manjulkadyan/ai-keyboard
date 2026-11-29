@@ -88,6 +88,14 @@ class KbApiTelemetryTest {
     }
 
     @Test
+    fun `the spend breaker and a busy provider are events but not non-fatals`() {
+        telemetry.onCall(call(503, "ai_paused"))
+        telemetry.onCall(call(503, "overloaded"))
+        assertEquals(2, events.size)
+        assertTrue(reports.isEmpty())
+    }
+
+    @Test
     fun `auth problems and bad requests are non-fatals`() {
         telemetry.onCall(call(401, "app_check"))
         telemetry.onCall(call(400, "bad_request"))
