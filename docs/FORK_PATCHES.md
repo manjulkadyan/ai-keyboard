@@ -251,6 +251,7 @@ The files below are listed but cannot (or need not) carry an inline marker. Keep
 | `app/src/main/kotlin/com/manjul/aikeyboard/ime/smartbar/CandidatesRow.kt` | S6-translit | `CandidateItem` adds `fork/translit/latinChipSemantics`, so a screen reader reads the Latin chip as "<word>, keep the Roman spelling" (`translit__latin_chip_description`). Other candidates are unchanged |
 | `app/src/main/kotlin/com/manjul/aikeyboard/ime/nlp/NlpManager.kt`, `app/src/main/kotlin/com/manjul/aikeyboard/app/settings/localization/LocalizationScreen.kt` | S6-translit | "Modified by" header line added for the S6 edits above |
 | `settings.gradle.kts` | S6-translit | `include(":core:translit")` (pure-JVM Roman Urdu and Hinglish transliteration core: rule tables, beam decoder, lexicon seam, ranker and user mappings) |
+| `app/src/main/kotlin/com/manjul/aikeyboard/FlorisApplication.kt` | S7-obs | `init()` starts Crashlytics through `FirebaseGraph.startCrashlyticsIfAllowed` once `analyticsAllowed` is true, in every process (keyboard crashes in an IME-only process were never reported). The analytics relay gets `onLogged`, which adds each event name as a Crashlytics breadcrumb |
 
 ## Decisions
 

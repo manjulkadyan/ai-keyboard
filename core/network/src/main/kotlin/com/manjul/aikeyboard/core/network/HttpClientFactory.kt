@@ -19,12 +19,16 @@ object HttpClientFactory {
     const val READ_TIMEOUT_S = 30L
     const val WRITE_TIMEOUT_S = 10L
 
-    /** Without [tokens] the client adds no auth headers (use it for AiClient, which adds them itself). */
-    fun create(tokens: TokenSource? = null): OkHttpClient = OkHttpClient.Builder()
+    /**
+     * Without [tokens] the client adds no auth headers (use it for AiClient, which adds them itself). With
+     * [observer], each kb-api exchange is reported as a [KbApiCall] (route, status, error code, latency, request id).
+     */
+    fun create(tokens: TokenSource? = null, observer: KbApiObserver? = null): OkHttpClient = OkHttpClient.Builder()
         .connectTimeout(CONNECT_TIMEOUT_S, TimeUnit.SECONDS)
         .readTimeout(READ_TIMEOUT_S, TimeUnit.SECONDS)
         .writeTimeout(WRITE_TIMEOUT_S, TimeUnit.SECONDS)
         .retryOnConnectionFailure(false)
         .apply { if (tokens != null) addInterceptor(AuthHeadersInterceptor(tokens)) }
+        .apply { if (observer != null) addInterceptor(KbApiObserverInterceptor(observer)) }
         .build()
 }

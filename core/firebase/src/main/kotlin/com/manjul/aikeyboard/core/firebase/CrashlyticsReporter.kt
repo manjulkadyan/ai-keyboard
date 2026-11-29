@@ -6,14 +6,19 @@
 package com.manjul.aikeyboard.core.firebase
 
 import com.google.firebase.crashlytics.FirebaseCrashlytics
+import com.manjul.aikeyboard.core.common.Diagnostics
 import com.manjul.aikeyboard.core.common.NonFatalReporter
 
 /**
  * Crashlytics on the default FirebaseApp (Sprint 4 decision 17). Collection stays off (manifest default) until
  * [setCollection] turns it on. A report carries only the error's class name and stack trace, for the error and each
- * cause; the original message never leaves the device (PC-10).
+ * cause; the original message never leaves the device (PC-10). Breadcrumbs and custom keys ([Diagnostics]) are
+ * passed through [Diagnostics.sanitize], so they hold short identifiers only.
+ *
+ * Every call here creates the Crashlytics instance, which starts the default FirebaseApp. Callers that may run before
+ * consent (the IME) must go through `FirebaseGraph.diagnostics`, which drops calls until Crashlytics was started.
  */
-class CrashlyticsReporter(private val bootstrap: FirebaseBootstrap) : NonFatalReporter {
+class CrashlyticsReporter(private val bootstrap: FirebaseBootstrap) : NonFatalReporter, Diagnostics {
     @Volatile private var instance: FirebaseCrashlytics? = null
 
     private fun crashlytics(): FirebaseCrashlytics? {
@@ -26,6 +31,16 @@ class CrashlyticsReporter(private val bootstrap: FirebaseBootstrap) : NonFatalRe
 
     override fun report(area: String, error: Throwable) {
         runCatching { crashlytics()?.recordException(scrub(area, error)) }
+    }
+
+    override fun breadcrumb(label: String) {
+        val clean = Diagnostics.sanitize(label)
+        if (clean.isNotEmpty()) runCatching { crashlytics()?.log(clean) }
+    }
+
+    override fun setKey(key: String, value: String) {
+        if (!Diagnostics.isValidKey(key)) return
+        runCatching { crashlytics()?.setCustomKey(key, Diagnostics.sanitize(value)) }
     }
 
     fun setCollection(enabled: Boolean) {

@@ -98,6 +98,7 @@ import com.manjul.aikeyboard.fork.rc.FirebaseGraph // FORK(S4-rc)
 import com.manjul.aikeyboard.fork.billing.BillingAppGraph // FORK(S4-billing)
 import kotlinx.coroutines.flow.distinctUntilChanged // FORK(S4-rc)
 import kotlinx.coroutines.flow.drop // FORK(S4-rc)
+import kotlinx.coroutines.flow.first // FORK(S7-obs)
 import kotlinx.coroutines.flow.map // FORK(S4-rc)
 import java.lang.ref.WeakReference
 
@@ -154,6 +155,8 @@ class FlorisApplication : Application(), Configuration.Provider { // FORK(S1-whi
             optOut = { featureSettingsStore.value.current.analyticsOptOut },
             // null policy = no IME field context (app-side events): not minimal, by design
             policy = { FlorisImeService.policyControllerOrNull()?.decision?.value },
+            // FORK(S7-obs): each event name (never its params) as a Crashlytics breadcrumb, once Crashlytics runs
+            onLogged = { firebaseGraph.value.diagnostics.breadcrumb("ev:${it.name}") },
         )
     }
     // FORK(S1-whisper): Whisper model, idle unloader and model manager; created on first Whisper use
@@ -296,6 +299,12 @@ class FlorisApplication : Application(), Configuration.Provider { // FORK(S1-whi
         scope.launch {
             featureSettingsStore.value.flow.map { it.analyticsAllowed }.distinctUntilChanged().drop(1)
                 .collect { firebaseGraph.value.onAnalyticsAllowedChanged(it) }
+        }
+        // FORK(S7-obs): start Crashlytics in every process, also one the keyboard alone started, once Analytics
+        // consent is known. Before, only an app Activity started it, so keyboard crashes went unreported.
+        scope.launch {
+            featureSettingsStore.value.flow.first { it.analyticsAllowed }
+            firebaseGraph.value.startCrashlyticsIfAllowed()
         }
         cacheDir?.deleteContentsRecursively()
         scope.launch {

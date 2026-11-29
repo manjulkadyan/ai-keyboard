@@ -13,6 +13,8 @@ import com.manjul.aikeyboard.BuildConfig
 import com.manjul.aikeyboard.R
 import com.manjul.aikeyboard.core.analytics.AnalyticsEvent
 import com.manjul.aikeyboard.core.analytics.AnalyticsSink
+import com.manjul.aikeyboard.core.common.Diagnostics
+import com.manjul.aikeyboard.core.common.NoopDiagnostics
 import com.manjul.aikeyboard.core.common.NonFatalReporter
 import com.manjul.aikeyboard.core.common.NoopNonFatalReporter
 import com.manjul.aikeyboard.core.config.RemoteConfig
@@ -35,6 +37,9 @@ import kotlinx.coroutines.launch
  *   the UMP result granted `analytics_storage` and the user did not opt out (`FeatureSettings.analyticsAllowed`).
  *   Before that it never touches FirebaseApp, so an IME-only cold start before consent starts no Firebase SDK.
  * - [reporter] sends non-fatal errors to Crashlytics (class name and stack only).
+ * - [diagnostics] and [imeSafeReporter] add breadcrumbs, custom keys and non-fatals, but only once Crashlytics was
+ *   started (an app Activity, or [startCrashlyticsIfAllowed] after Analytics consent). Before that they drop the
+ *   call, so code that also runs in an IME-only process can use them without starting Firebase before consent.
  */
 class FirebaseGraph(
     context: Context,
@@ -67,6 +72,24 @@ class FirebaseGraph(
             onCollectionSet(it)
         },
     )
+
+    /** Breadcrumbs and custom keys; dropped until Crashlytics was started in this process. */
+    val diagnostics: Diagnostics = object : Diagnostics {
+        override fun breadcrumb(label: String) {
+            if (crashlyticsStarted.get()) crashlytics?.breadcrumb(label)
+        }
+
+        override fun setKey(key: String, value: String) {
+            if (crashlyticsStarted.get()) crashlytics?.setKey(key, value)
+        }
+    }.takeIf { crashlytics != null } ?: NoopDiagnostics
+
+    /** [reporter] for code that may run before consent: drops reports until Crashlytics was started. */
+    val imeSafeReporter: NonFatalReporter = object : NonFatalReporter {
+        override fun report(area: String, error: Throwable) {
+            if (crashlyticsStarted.get()) crashlytics?.report(area, error)
+        }
+    }
 
     private val rcSource by lazy {
         FirebaseRemoteConfigSource(bootstrap, mirror, BuildConfig.DEBUG, R.xml.remote_config_defaults, reporter)
@@ -138,11 +161,25 @@ class FirebaseGraph(
      */
     internal fun isAnalyticsRunning(): Boolean = firebaseSink?.isStarted == true || bootstrap.isDefaultAppRunning()
 
+    /**
+     * Starts Crashlytics in any process, the IME included, once Analytics consent is known ([analyticsAllowed]).
+     * Without this, a crash in a process that the keyboard started (the user never opened the app since) was never
+     * reported, because only an app Activity started Crashlytics. Before consent it does nothing, so an IME-only
+     * cold start on a fresh install still starts no Firebase SDK (I-1, `ImeOnlyColdStartTest`).
+     */
+    fun startCrashlyticsIfAllowed() {
+        if (firebaseConfig.isConfigured && analyticsAllowed()) startCrashlytics()
+    }
+
     private fun startCrashlytics() {
         val reporter = crashlytics ?: return
         if (!crashlyticsStarted.compareAndSet(false, true)) return
         reporter.start()
         reporter.setCollection(!optOut())
+        // Build facts only: which build and commit a crash came from, and whether Whisper may run in it.
+        reporter.setKey("build_type", BuildConfig.BUILD_TYPE)
+        reporter.setKey("build_commit", BuildConfig.BUILD_COMMIT_HASH.take(12))
+        reporter.setKey("whisper_enabled", (BuildConfig.WHISPER_ENABLED_LANGS.isNotEmpty()).toString())
     }
 }
 

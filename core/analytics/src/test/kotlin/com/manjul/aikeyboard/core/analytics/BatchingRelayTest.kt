@@ -55,6 +55,27 @@ class BatchingRelayTest {
         assertEquals(2, sink.flushed.size)
     }
 
+    @Test fun onLoggedSeesPassingEventsAtOnceAndNeverOptedOutOnes() = runTest {
+        val sink = Recorder()
+        val seen = mutableListOf<String>()
+        var out = false
+        val relay = BatchingRelay(sink, { currentTime }, this, { out }, { null }, onLogged = { seen += it.name })
+        relay.log(EventCatalog.privacyPrivateAppAdd())
+        assertEquals(listOf("privacy_private_app_add"), seen) // before the 60 s flush
+        assertEquals(0, sink.flushed.size)
+        out = true
+        relay.log(EventCatalog.deleteData())
+        assertEquals(1, seen.size)
+    }
+
+    @Test fun aThrowingOnLoggedDoesNotDropTheEvent() = runTest {
+        val sink = Recorder()
+        val relay = BatchingRelay(sink, { currentTime }, this, { false }, { null }, onLogged = { error("boom") })
+        relay.log(EventCatalog.privacyPrivateAppAdd())
+        advanceTimeBy(61_000)
+        assertEquals(1, sink.flushed.size)
+    }
+
     @Test fun optOutDropsEverything() = runTest {
         val sink = Recorder()
         var out = true

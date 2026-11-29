@@ -76,7 +76,29 @@ class DeleteDataViewModelTest {
             refreshes++
         },
         scope = scope,
+        reportFailure = { reported += it },
     )
+
+    private val reported = mutableListOf<String>()
+
+    @Test
+    fun `failures are reported with a fixed area and successes are not`() = runTest {
+        vm(FakeAccount(AccountResult.Err(AiError.Unavailable)), this).deleteEverything(includeModels = false)
+        advanceUntilIdle()
+        vm(null, this).deleteEverything(includeModels = false)
+        advanceUntilIdle()
+        wipeResults += false
+        vm(FakeAccount(AccountResult.Deleted), this).deleteEverything(includeModels = false)
+        advanceUntilIdle()
+        assertEquals(
+            listOf("delete_data_server_failed", "delete_data_no_client", "delete_data_local_wipe_incomplete"),
+            reported,
+        )
+        reported.clear()
+        vm(FakeAccount(AccountResult.Deleted), this).deleteEverything(includeModels = false)
+        advanceUntilIdle()
+        assertEquals(emptyList(), reported)
+    }
 
     @Test
     fun `a server 200 logs delete_data once, then wipes and refreshes the entitlement`() = runTest {
