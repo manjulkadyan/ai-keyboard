@@ -17,6 +17,7 @@ import com.manjul.aikeyboard.core.ai.kb.AccountResult
 import com.manjul.aikeyboard.core.analytics.AnalyticsEvent
 import com.manjul.aikeyboard.core.analytics.EventCatalog
 import com.manjul.aikeyboard.core.billing.RefreshReason
+import com.manjul.aikeyboard.firebaseGraph
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -56,6 +57,8 @@ class DeleteDataViewModel(
     private val log: (AnalyticsEvent) -> Unit,
     private val refreshEntitlement: suspend () -> Unit,
     private val scope: CoroutineScope,
+    /** S7-obs: called with a fixed area label when the feature failed for the user (Crashlytics non-fatal). */
+    private val reportFailure: (area: String) -> Unit = {},
 ) {
     private val _state = MutableStateFlow<DeleteDataState>(DeleteDataState.Idle)
     val state: StateFlow<DeleteDataState> = _state.asStateFlow()
@@ -69,6 +72,7 @@ class DeleteDataViewModel(
                 // The error's class name only, so the message stays stable (final review M-6).
                 val reason = (result as? AccountResult.Err)?.error?.let { it::class.simpleName } ?: "no client"
                 Log.e(TAG, "account delete failed: $reason")
+                reportFailure(if (client == null) "delete_data_no_client" else "delete_data_server_failed")
                 _state.value = DeleteDataState.Failed
                 return@launch
             }
@@ -113,6 +117,7 @@ class DeleteDataViewModel(
             DeleteDataState.Done(serverDeleted)
         } else {
             Log.e(TAG, "local wipe incomplete (serverDeleted=$serverDeleted)")
+            reportFailure("delete_data_local_wipe_incomplete")
             DeleteDataState.PartiallyCleared(serverDeleted, includeModels)
         }
     }
@@ -139,5 +144,9 @@ class DeleteDataScreenModel(context: Context, clearAdState: suspend () -> Unit) 
         log = { event -> app.appContext().value.analytics.value.let { it.log(event); it.flushNow() } },
         refreshEntitlement = { app.billing().value.repository.refresh(RefreshReason.COLD_START) },
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+        reportFailure = { area -> app.firebaseGraph().value.reporter.report(area, DeleteDataFailure()) },
     )
 }
+
+/** The non-fatal for a failed Delete my data step (S7-obs). The area label says which step. */
+class DeleteDataFailure : Exception()

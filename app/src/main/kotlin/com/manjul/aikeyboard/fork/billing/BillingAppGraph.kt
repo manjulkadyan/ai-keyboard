@@ -22,6 +22,7 @@ import com.manjul.aikeyboard.core.billing.VerifyPurchaseWorkerFactory
 import com.manjul.aikeyboard.core.billing.WorkManagerVerifyScheduler
 import com.manjul.aikeyboard.core.datastore.FeatureSettings
 import com.manjul.aikeyboard.core.network.HttpClientFactory
+import com.manjul.aikeyboard.fork.observability.KbApiTelemetry
 import com.manjul.aikeyboard.featureSettingsStore
 import com.manjul.aikeyboard.firebaseGraph
 import java.util.concurrent.atomic.AtomicBoolean
@@ -48,7 +49,11 @@ class BillingAppGraph(private val app: Application) {
         val tokens = app.aiAppGraph().value.tokens
         EntitlementRepository(
             gateway = gateway,
-            client = EntitlementClient(HttpClientFactory.create(), BuildConfig.AI_BASE_URL, tokens),
+            client = EntitlementClient(
+                HttpClientFactory.create(observer = KbApiTelemetry.create(app)),
+                BuildConfig.AI_BASE_URL,
+                tokens,
+            ),
             signature = EntitlementSignature(BuildConfig.ENTITLEMENT_PUBLIC_KEY, BuildConfig.DEBUG),
             settings = settings,
             analytics = RelaySink(app),

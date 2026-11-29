@@ -27,6 +27,7 @@ import com.manjul.aikeyboard.core.firebase.FirebaseBootstrap
 import com.manjul.aikeyboard.core.firebase.FirebaseConfig
 import com.manjul.aikeyboard.core.firebase.FirebaseTokenSource
 import com.manjul.aikeyboard.core.network.HttpClientFactory
+import com.manjul.aikeyboard.fork.observability.KbApiTelemetry
 import com.manjul.aikeyboard.ime.aiui.ReportPayload
 import java.io.IOException
 import kotlinx.coroutines.CoroutineDispatcher
@@ -86,7 +87,8 @@ class AiAppGraph(
                 FirebaseTokenSource(FirebaseBootstrap(context, firebase), CoroutineScope(SupervisorJob() + Dispatchers.IO))
             }
             // AiClient adds the auth headers itself, so the client has no auth interceptor.
-            val http = lazy { HttpClientFactory.create() }
+            // S7-obs: each kb-api call feeds crash diagnostics and `kbapi_error` (KbApiTelemetry).
+            val http = lazy { HttpClientFactory.create(observer = KbApiTelemetry.create(context)) }
             val engine = LazyCloudEngine { CloudAiEngine(AiClient(http.value, baseUrl, tokens, config, System::currentTimeMillis)) }
             val reports = AiReportSender(http::value, baseUrl, tokens)
             return AiAppGraph(

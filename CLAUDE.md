@@ -69,7 +69,8 @@ Rebuild the bundled dictionaries (`app/src/main/assets/dict/<lang>.sdict`) from 
 - Service-scoped objects are created in `FlorisImeService.onCreate`.
 - They are `ImePolicyController`, `VoiceImeSession`, `TranslateImeSession` and `AiImeSession`.
 - Fork glue code inside `:app` lives in `com.manjul.aikeyboard.fork.*`.
-- Examples are `ai`, `policy`, `processtext` (PROCESS_TEXT and share sheet), `smartbar`, `suggest`, `translate`, `translator` and `voice`.
+- Examples are `ai`, `observability`, `policy`, `processtext` (PROCESS_TEXT and share sheet), `smartbar`, `suggest`, `translate`, `translator` and `voice`.
+- Crash reports, breadcrumbs, `kbapi_error` and matching app reports to kb-api logs: see `docs/observability.md`.
 - `:core:common`: dispatchers and the `Outcome` result type.
 - `:ime:policy`: `SensitiveFieldPolicy` contract, pure Kotlin.
 - `:core:datastore`: feature settings store (consent, policy inputs, chip order, voice, translate, suggestion and AI settings).

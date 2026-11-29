@@ -65,12 +65,14 @@ object EventCatalog {
     const val DICTIONARY_LOOKUP = "dictionary_lookup"
     const val STICKER_SEND = "sticker_send"
     const val TRANSLIT_COMMIT = "translit_commit"
+    const val KBAPI_ERROR = "kbapi_error"
 
     /** User property: one of [ProStatus]. */
     const val USER_PROPERTY_PRO_STATUS = "pro_status"
 
     private val CURRENCY = Regex("^[A-Z]{3}\$")
     private val SNAKE_CASE = Regex("^[a-z][a-z0-9]*(_[a-z0-9]+)*\$")
+    private val KBAPI_ROUTE = Regex("^v1(/[a-z]+){1,2}\$")
 
     val paramRegistry: Map<String, Set<String>> = mapOf(
         ONBOARDING_START to setOf("source"),
@@ -118,6 +120,7 @@ object EventCatalog {
         DICTIONARY_LOOKUP to setOf("offline", "found"),
         STICKER_SEND to setOf("pack_id", "premium", "method"),
         TRANSLIT_COMMIT to setOf("lang", "source"),
+        KBAPI_ERROR to setOf("route", "status", "code"),
     )
 
     val allNames: List<String> = paramRegistry.keys.toList()
@@ -334,6 +337,18 @@ object EventCatalog {
      */
     fun translitCommit(lang: String, source: TranslitCommitSource) =
         event(TRANSLIT_COMMIT, "lang" to tag(lang), "source" to source.value)
+
+    /**
+     * A kb-api call that failed (S7-obs): [route] is a route label such as `v1/rewrite` (anything else becomes
+     * `other`), [status] the HTTP status or 0 when no response came, [code] kb-api's closed `error` code or the
+     * failure kind (`timeout`, `offline`, `io`; anything not snake_case becomes `other`). No URL, body or id.
+     */
+    fun kbapiError(route: String, status: Int, code: String?) = event(
+        KBAPI_ERROR,
+        "route" to if (KBAPI_ROUTE.matches(route)) route else "other",
+        "status" to status.coerceIn(0, 599),
+        "code" to (code?.takeIf { it.length <= 32 && SNAKE_CASE.matches(it) } ?: "other"),
+    )
 
     /**
      * The ad SDK reported revenue for one impression (S4 Task 7, GMA `OnPaidEventListener`). [placement] is a

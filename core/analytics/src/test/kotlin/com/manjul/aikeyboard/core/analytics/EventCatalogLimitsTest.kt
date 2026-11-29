@@ -64,6 +64,7 @@ class EventCatalogLimitsTest {
         EventCatalog.dictionaryLookup(offline = false, found = true),
         EventCatalog.stickerSend(big, premium = true, StickerMethod.CLIPBOARD),
         EventCatalog.translitCommit(big, TranslitCommitSource.CANDIDATE),
+        EventCatalog.kbapiError(big, 503, big),
     )
 
     @Test fun everyRegistryKeyIsProducedByAFactoryCall() {
@@ -176,10 +177,23 @@ class EventCatalogLimitsTest {
             "consent_result", "consent_withdrawn",
             "purchase_start", "trial_start", "purchase_success", "purchase_fail", "subscription_state",
             "restore_purchases", "paywall_view", "paywall_close", "ad_paid_event", "update_prompt", "theme_apply",
-            "delete_data", "dictionary_lookup", "sticker_send", "translit_commit",
+            "delete_data", "dictionary_lookup", "sticker_send", "translit_commit", "kbapi_error",
         )
         assertEquals(expected, EventCatalog.allNames.toSet())
         assertFalse("first_keystroke" in EventCatalog.allNames)
+    }
+
+    @Test fun kbapiErrorCarriesOnlyClosedValues() {
+        assertEquals(
+            mapOf("route" to "v1/rewrite", "status" to 503, "code" to "ai_paused"),
+            EventCatalog.kbapiError("v1/rewrite", 503, "ai_paused").params,
+        )
+        assertEquals(
+            mapOf("route" to "other", "status" to 0, "code" to "other"),
+            EventCatalog.kbapiError("https://host/v1/rewrite?text=hi", 0, "Hello there").params,
+        )
+        assertEquals("other", EventCatalog.kbapiError("v1/quota", 500, null).params["code"])
+        assertEquals("v1/account/delete", EventCatalog.kbapiError("v1/account/delete", 500, "internal").params["route"])
     }
 
     @Test fun dictionaryLookupCarriesOfflineAndFoundOnly() {

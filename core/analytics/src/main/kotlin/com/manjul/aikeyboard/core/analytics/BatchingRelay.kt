@@ -24,6 +24,11 @@ class BatchingRelay(
     private val scope: CoroutineScope,
     private val optOut: () -> Boolean,
     private val policy: () -> PolicyDecision?,
+    /**
+     * Sees each event that passed opt-out and policy, at once rather than at the batched flush (crash
+     * breadcrumbs). It must not throw or block; a throw is dropped.
+     */
+    private val onLogged: (AnalyticsEvent) -> Unit = {},
 ) {
     private val lock = Any()
     private val pending = ArrayList<AnalyticsEvent>()
@@ -32,6 +37,7 @@ class BatchingRelay(
 
     fun log(event: AnalyticsEvent) {
         if (optOut() || !passesPolicy(event)) return
+        runCatching { onLogged(event) }
         synchronized(lock) {
             pending += event
             if (flushJob == null) {
